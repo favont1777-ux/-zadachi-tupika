@@ -33,18 +33,35 @@ h1 span:nth-child(3){opacity:.25}
 .add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:2px solid var(--blue);border-radius:18px;padding:10px}
 .add input[type=text]{flex:1 1 100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;font-weight:600;padding:8px;outline:0;min-width:0}
 .add input[type=date]{border:1.5px solid var(--blue);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;border-radius:999px;padding:5px 12px}
-.priority-select{border:0;color:#fff;font:inherit;font-size:.78rem;font-weight:800;border-radius:999px;padding:7px 12px;cursor:pointer;min-width:52px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:filter .12s,transform .12s}
-.task-priority{border:0;color:#fff;font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.02em;border-radius:999px;padding:5px 9px;cursor:pointer;flex:none;min-width:42px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:filter .12s,transform .12s}
-.task-priority:hover,.priority-select:hover{filter:brightness(1.08);transform:translateY(-1px)}
-.task-priority:active,.priority-select:active{transform:scale(.96)}
-.task-priority:focus-visible,.priority-select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
-/* Цвета приоритетов (как на скриншоте) */
-.priority-1{background:#d62828!important;color:#fff!important} /* P1 - Максимальный */
-.priority-2{background:#e76f00!important;color:#fff!important} /* P2 - Высокий */
-.priority-3{background:#b88600!important;color:#fff!important} /* P3 - Средний */
-.priority-4{background:#1769aa!important;color:#fff!important} /* P4 - Низкий */
-.priority-5{background:#475569!important;color:#fff!important} /* P5 - Минимальный */
+/* --- СТИЛИ ДЛЯ КНОПОК ПРИОРИТЕТА --- */
+.priority-select, .task-priority {
+  border: none !important; 
+  outline: none !important;
+  color: #fff !important;
+  font: inherit;
+  font-weight: 800;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: filter .12s, transform .12s;
+}
+.priority-select { font-size: .8rem; padding: 8px 16px; min-width: 54px; }
+.task-priority { font-size: .72rem; padding: 5px 10px; min-width: 42px; }
+.priority-select:hover, .task-priority:hover { filter: brightness(1.15); transform: translateY(-1px); }
+.priority-select:active, .task-priority:active { transform: scale(.95); }
+.priority-select:focus-visible, .task-priority:focus-visible { outline: 2px solid var(--ink) !important; outline-offset: 3px; }
+
+/* Точные цвета с картинки */
+.priority-1 { background-color: #d62828 !important; } /* Максимальный */
+.priority-2 { background-color: #e76f00 !important; } /* Высокий */
+.priority-3 { background-color: #b88600 !important; } /* Средний */
+.priority-4 { background-color: #1769aa !important; } /* Низкий */
+.priority-5 { background-color: #475569 !important; } /* Минимальный */
+/* ---------------------------------- */
 
 .pill input{position:absolute;opacity:0;pointer-events:none}
 .pill span{display:inline-block;border:1.5px solid var(--blue);border-radius:999px;padding:6px 14px;color:var(--blue);font-weight:600;font-size:.9rem;cursor:pointer;user-select:none}
@@ -106,8 +123,8 @@ html.task-dragging,html.task-dragging *{cursor:grabbing!important;-webkit-user-s
   .add{gap:10px;padding:12px;border-radius:20px;flex-wrap:nowrap;min-height:68px}
   .add input[type=text]{flex:1 1 auto;min-width:180px;font-size:1rem;padding:10px 12px}
   .add input[type=date]{font-size:.9rem;padding:9px 14px;min-height:42px}
-  .priority-select{font-size:.78rem;padding:9px 12px;min-height:42px}
-  .task-priority{font-size:.75rem;padding:4px 9px}
+  .priority-select{font-size:.85rem;padding:9px 16px;min-height:42px}
+  .task-priority{font-size:.75rem;padding:4px 10px}
   .pill span{padding:9px 15px;font-size:.84rem;white-space:nowrap}
   .go{padding:12px 24px;white-space:nowrap}
   .bar{align-items:center;margin:22px 0 16px;gap:16px}
@@ -154,7 +171,7 @@ html.task-dragging,html.task-dragging *{cursor:grabbing!important;-webkit-user-s
 <input type="text" id="txt" placeholder="Новая задача" maxlength="200" aria-label="Текст задачи">
 <label class="pill"><input type="checkbox" id="imp"><span>★ Важно</span></label>
 <label class="pill"><input type="checkbox" id="urg"><span>⚡ Срочно</span></label>
-<span class="priority-label">Приоритет</span><button type="button" class="priority-select priority-3" id="newPriority" data-value="3" aria-label="Приоритет новой задачи: P3" title="Нажмите, чтобы сменить приоритет">P3</button>
+<span class="priority-label">Приоритет</span><button type="button" class="priority-select priority-3" id="newPriority" data-value="3" aria-label="Приоритет новой задачи: P3">P3</button>
 <input type="date" id="due" aria-label="Срок">
 <button class="go" id="add">Добавить</button>
 </div>
@@ -239,24 +256,19 @@ function editTask(t,el){
  el.replaceWith(input);input.focus();input.select();
 }
 
-// Оптимизированные функции приоритета
+// --- ЛОГИКА ПРИОРИТЕТОВ ---
 function taskPriority(t){
  var n=Number(t.priority);
  return Number.isInteger(n)&&n>=1&&n<=5?n:3;
 }
-function getPriorityClass(n){return "priority-"+n}
-function getPriorityName(n){return ({1:"Максимальный",2:"Высокий",3:"Средний",4:"Низкий",5:"Минимальный"})[n]||"Средний"}
 
 function updatePriorityButton(btn, n){
-  // Сбрасываем старые классы приоритета
-  btn.className = btn.className.replace(/priority-\d/g, '').trim();
-  // Добавляем новый класс
-  btn.classList.add(getPriorityClass(n));
-  
+  // Очищаем все возможные старые классы приоритета
+  btn.className = btn.className.replace(/priority-\d/g, '').replace(/\s+/g, ' ').trim();
+  // Добавляем нужный класс и текст (только P1, P2 и т.д.)
+  btn.classList.add("priority-" + n);
   btn.textContent = "P" + n;
   btn.dataset.priority = String(n);
-  btn.title = "P" + n + " · " + getPriorityName(n) + " — нажмите, чтобы изменить";
-  btn.setAttribute("aria-label", "Приоритет P" + n + ": " + getPriorityName(n));
 }
 
 function cyclePriority(btn, currentVal, onUpdate){
@@ -272,8 +284,6 @@ function priorityControl(t){
  var btn=document.createElement("button");
  btn.type="button";
  btn.className="task-priority";
- // Устанавливаем начальный класс
- btn.classList.add(getPriorityClass(taskPriority(t)));
  updatePriorityButton(btn, taskPriority(t));
 
  btn.addEventListener("click",function(e){
@@ -285,6 +295,7 @@ function priorityControl(t){
  });
  return btn;
 }
+// --------------------------
 
 function item(t){
  var li=document.createElement("li");li.className="q task-card"+(t.done?" done":"");li.dataset.taskDraggable="true";li.draggable=(view==="matrix");li.style.setProperty("--c",Q[quad(t)].c);
@@ -300,6 +311,7 @@ function item(t){
  var x=document.createElement("button");x.className="x";x.textContent="×";x.setAttribute("aria-label","Удалить");
  x.onclick=function(){tasks=tasks.filter(function(k){return k!==t});save();render()};
  li.append(c,w,chip(t,"imp","★","Важно"),chip(t,"urg","⚡","Срочно"),priorityControl(t),x);return li}
+
 function render(){
  var o=$("out");o.innerHTML="";
  var vis=tasks.filter(function(t){return filter==="all"||(filter==="done")===t.done});
@@ -326,9 +338,20 @@ function render(){
  document.querySelectorAll("#views button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===view)});
  document.querySelectorAll("#filters button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.f===filter)});
 }
-function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").dataset.priority)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;updatePriorityButton($("newPriority"), 3);save();render();$("txt").focus()}
+function add(){
+  var v=$("txt").value.trim();if(!v)return;
+  tasks.push({
+    text:v, due:$("due").value, done:false, 
+    imp:$("imp").checked, urg:$("urg").checked, 
+    priority:Number($("newPriority").dataset.priority)||3
+  });
+  $("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;
+  updatePriorityButton($("newPriority"), 3);
+  save();render();$("txt").focus()
+}
 
 updatePriorityButton($("newPriority"), 3);
+
 $("newPriority").addEventListener("click",function(e){
  e.preventDefault();e.stopPropagation();
  cyclePriority(this, Number(this.dataset.priority)||3, function(n){});
