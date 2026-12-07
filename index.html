@@ -34,7 +34,7 @@ h1 span:nth-child(3){opacity:.25}
 .add input[type=text]{flex:1 1 100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;font-weight:600;padding:8px;outline:0;min-width:0}
 .add input[type=date]{border:1.5px solid var(--blue);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;border-radius:999px;padding:5px 12px}
 .priority-select{border:1.5px solid var(--blue);background:var(--card);color:var(--ink);font:inherit;font-size:.84rem;font-weight:700;border-radius:999px;padding:7px 11px;max-width:100%}
-.task-priority{border:1.5px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:.76rem;font-weight:800;border-radius:999px;padding:4px 8px;cursor:pointer;flex:none}
+.task-priority{border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.72rem;font-weight:800;border-radius:999px;padding:5px 8px;cursor:pointer;flex:none;max-width:154px}
 .task-priority:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .pill input{position:absolute;opacity:0;pointer-events:none}
 .pill span{display:inline-block;border:1.5px solid var(--blue);border-radius:999px;padding:6px 14px;color:var(--blue);font-weight:600;font-size:.9rem;cursor:pointer;user-select:none}
@@ -71,7 +71,7 @@ li.done .t{text-decoration:line-through;color:var(--mute);font-weight:400}
 .cell{transition:outline-color .15s,transform .15s}
 .cell.drag-over{outline:3px dashed rgba(255,255,255,.9);outline-offset:-7px;transform:scale(1.008)}
 .cell.c3.drag-over{outline-color:var(--blue)}
-li.task-card{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+li.task-card{cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 li.task-card,li.task-card *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
 li.task-card:active{cursor:grabbing}
 li.task-card.dragging{opacity:.28}
@@ -172,63 +172,53 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 var Q={1:{n:"1 · Сделать сейчас",s:"важно и срочно",c:"var(--q1)"},2:{n:"2 · Запланировать",s:"важно, не срочно",c:"var(--q2)"},3:{n:"3 · Делегировать",s:"срочно, не важно",c:"var(--q3)"},4:{n:"4 · Отложить или убрать",s:"не важно, не срочно",c:"var(--q4)"}};
 function quad(t){return t.imp&&t.urg?1:t.imp?2:t.urg?3:4}
-// Надёжное перетаскивание карточек мышью и касанием.
-var taskDrag=null,suppressTaskClickUntil=0;
-function clearDragVisuals(){
- document.documentElement.classList.remove("task-drag-pending","task-dragging");
+// Нативное HTML5 Drag & Drop: браузер перетаскивает карточку как объект,
+// а не выделяет текст внутри неё.
+var suppressTaskClickUntil=0;
+function itemDragStart(e,li,t){
+ if(view!=="matrix"){e.preventDefault();return}
+ if(e.target.closest("button,input,select,textarea")){e.preventDefault();return}
+ e.stopPropagation();
+ suppressTaskClickUntil=Date.now()+500;
+ li.classList.add("dragging");
+ try{
+  e.dataTransfer.effectAllowed="move";
+  e.dataTransfer.setData("text/plain",String(tasks.indexOf(t)));
+  var ghost=li.cloneNode(true);
+  ghost.classList.remove("dragging");
+  ghost.style.position="absolute";ghost.style.top="-1000px";
+  ghost.style.width=Math.min(li.getBoundingClientRect().width,420)+"px";
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost,24,24);
+  setTimeout(function(){ghost.remove()},0);
+ }catch(err){}
+}
+function itemDragEnd(li){
+ li.classList.remove("dragging");
  document.querySelectorAll(".cell.drag-over").forEach(function(c){c.classList.remove("drag-over")});
- if(taskDrag){if(taskDrag.timer)clearTimeout(taskDrag.timer);if(taskDrag.ghost)taskDrag.ghost.remove();if(taskDrag.li)taskDrag.li.classList.remove("dragging")}
- if(window.getSelection){try{window.getSelection().removeAllRanges()}catch(err){}}
+ suppressTaskClickUntil=Date.now()+350;
 }
-function beginTaskDrag(e,li,t){
- if(view!=="matrix")return;
- if(e.button!==undefined&&e.button!==0)return;
- if(e.target.closest("button,input,select,textarea"))return;
- if(taskDrag)return;
- if(e.cancelable)e.preventDefault();
- document.documentElement.classList.add("task-drag-pending");
- var state={li:li,task:t,pointerId:e.pointerId,pointerType:e.pointerType,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,timer:null,ghost:null,target:null};
- taskDrag=state;
- function activate(){
-  if(taskDrag!==state||state.active)return;
-  state.active=true;
-  document.documentElement.classList.remove("task-drag-pending");
-  document.documentElement.classList.add("task-dragging");
-  state.li.classList.add("dragging");
-  if(window.getSelection){try{window.getSelection().removeAllRanges()}catch(err){}}
-  state.ghost=state.li.cloneNode(true);state.ghost.classList.remove("dragging");state.ghost.classList.add("drag-ghost");
-  state.ghost.style.left=(state.x-24)+"px";state.ghost.style.top=(state.y-24)+"px";
-  state.ghost.style.width=Math.min(state.li.getBoundingClientRect().width,window.innerWidth-32)+"px";
-  document.body.appendChild(state.ghost);updateDragTarget(state);
- }
- state.activate=activate;
- if(e.pointerType==="touch")state.timer=setTimeout(activate,260);
-}
-function updateDragTarget(state){
- if(state.target)state.target.classList.remove("drag-over");
- var el=document.elementFromPoint(state.x,state.y);var cell=el&&el.closest?el.closest(".cell"):null;
- state.target=cell||null;if(state.target)state.target.classList.add("drag-over");
- if(state.ghost){state.ghost.style.left=(state.x-24)+"px";state.ghost.style.top=(state.y-24)+"px"}
-}
-document.addEventListener("selectstart",function(e){if(taskDrag){e.preventDefault();if(window.getSelection){try{window.getSelection().removeAllRanges()}catch(err){}}}},true);
-document.addEventListener("pointermove",function(e){
- if(!taskDrag||e.pointerId!==taskDrag.pointerId)return;
- var s=taskDrag;s.x=e.clientX;s.y=e.clientY;
- if(e.cancelable)e.preventDefault();
- if(!s.active){var moved=Math.hypot(s.x-s.startX,s.y-s.startY);
-  if(s.pointerType==="touch") {if(moved>12){if(s.timer)clearTimeout(s.timer);clearDragVisuals();taskDrag=null;return}}
-  else if(moved>4)s.activate();
- }
- if(s.active)updateDragTarget(s);
-},{capture:true,passive:false});
-document.addEventListener("pointerup",function(e){
- if(!taskDrag||e.pointerId!==taskDrag.pointerId)return;
- var s=taskDrag,target=s.target,wasActive=s.active;
- if(wasActive&&target){var n=Number(target.dataset.quadrant);if(n>=1&&n<=4){s.task.imp=(n===1||n===2);s.task.urg=(n===1||n===3);save()}}
- if(wasActive)suppressTaskClickUntil=Date.now()+450;
- clearDragVisuals();taskDrag=null;if(wasActive)render();
-},true);
-document.addEventListener("pointercancel",function(e){if(taskDrag&&e.pointerId===taskDrag.pointerId){clearDragVisuals();taskDrag=null}},true);
+document.addEventListener("dragover",function(e){
+ var cell=e.target.closest&&e.target.closest(".cell");if(!cell)return;
+ e.preventDefault();e.dataTransfer.dropEffect="move";
+ document.querySelectorAll(".cell.drag-over").forEach(function(c){if(c!==cell)c.classList.remove("drag-over")});
+ cell.classList.add("drag-over");
+});
+document.addEventListener("dragleave",function(e){
+ var cell=e.target.closest&&e.target.closest(".cell");
+ if(cell&&!cell.contains(e.relatedTarget))cell.classList.remove("drag-over");
+});
+document.addEventListener("drop",function(e){
+ var cell=e.target.closest&&e.target.closest(".cell");if(!cell)return;
+ e.preventDefault();cell.classList.remove("drag-over");
+ var index=Number(e.dataTransfer.getData("text/plain")),t=tasks[index],n=Number(cell.dataset.quadrant);
+ if(!t||n<1||n>4)return;
+ t.imp=(n===1||n===2);t.urg=(n===1||n===3);save();render();
+});
+document.addEventListener("dragend",function(){
+ document.querySelectorAll(".task-card.dragging").forEach(function(li){li.classList.remove("dragging")});
+ document.querySelectorAll(".cell.drag-over").forEach(function(c){c.classList.remove("drag-over")});
+});
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function fmt(s){var p=s.split("-");return new Date(p[0],p[1]-1,p[2]).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}
 function chip(t,k,txt,label){var b=document.createElement("button");b.className="chip";b.textContent=txt;b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",!!t[k]);b.onclick=function(){t[k]=!t[k];save();render()};return b}
@@ -247,13 +237,14 @@ function taskPriority(t){
 }
 function priorityControl(t){
  var select=document.createElement("select");select.className="task-priority";select.setAttribute("aria-label","Приоритет задачи");select.title="Приоритет: 1 — максимальный, 5 — минимальный";
- [1,2,3,4,5].forEach(function(n){var option=document.createElement("option");option.value=String(n);option.textContent="P"+n;select.appendChild(option)});
- select.value=String(taskPriority(t));select.onchange=function(){t.priority=Number(select.value);save();render()};return select;
+ [1,2,3,4,5].forEach(function(n){var option=document.createElement("option");option.value=String(n);option.textContent=({1:"1 · Максимальный",2:"2 · Высокий",3:"3 · Средний",4:"4 · Низкий",5:"5 · Минимальный"})[n];select.appendChild(option)});
+ select.value=String(taskPriority(t));select.title="Текущий приоритет: "+select.options[select.selectedIndex].text;select.onchange=function(){t.priority=Number(select.value);save();render()};return select;
 }
 function item(t){
- var li=document.createElement("li");li.className="q task-card"+(t.done?" done":"");li.dataset.taskDraggable="true";li.style.setProperty("--c",Q[quad(t)].c);
+ var li=document.createElement("li");li.className="q task-card"+(t.done?" done":"");li.dataset.taskDraggable="true";li.draggable=(view==="matrix");li.style.setProperty("--c",Q[quad(t)].c);
  li.setAttribute("aria-label","Задача. Перетащите карточку в другой квадрант матрицы");
- li.addEventListener("pointerdown",function(e){beginTaskDrag(e,li,t)});
+ li.addEventListener("dragstart",function(e){itemDragStart(e,li,t)});
+ li.addEventListener("dragend",function(){itemDragEnd(li)});
  var c=document.createElement("input");c.type="checkbox";c.checked=t.done;c.setAttribute("aria-label","Выполнено");
  c.onchange=function(){t.done=c.checked;save();render()};
  var w=document.createElement("div");w.className="t";w.textContent=t.text;w.title="Нажмите, чтобы изменить задачу";w.setAttribute("role","button");w.setAttribute("tabindex","0");w.setAttribute("aria-label","Изменить задачу: "+t.text);
