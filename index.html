@@ -33,6 +33,9 @@ h1 span:nth-child(3){opacity:.25}
 .add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:2px solid var(--blue);border-radius:18px;padding:10px}
 .add input[type=text]{flex:1 1 100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;font-weight:600;padding:8px;outline:0;min-width:0}
 .add input[type=date]{border:1.5px solid var(--blue);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;border-radius:999px;padding:5px 12px}
+.priority-select{border:1.5px solid var(--blue);background:var(--card);color:var(--ink);font:inherit;font-size:.84rem;font-weight:700;border-radius:999px;padding:7px 11px;max-width:100%}
+.task-priority{border:1.5px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:.76rem;font-weight:800;border-radius:999px;padding:4px 8px;cursor:pointer;flex:none}
+.task-priority:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .pill input{position:absolute;opacity:0;pointer-events:none}
 .pill span{display:inline-block;border:1.5px solid var(--blue);border-radius:999px;padding:6px 14px;color:var(--blue);font-weight:600;font-size:.9rem;cursor:pointer;user-select:none}
 .pill input:checked+span{background:var(--blue);color:#fff}
@@ -68,8 +71,8 @@ li.done .t{text-decoration:line-through;color:var(--mute);font-weight:400}
 .cell{transition:outline-color .15s,transform .15s}
 .cell.drag-over{outline:3px dashed rgba(255,255,255,.9);outline-offset:-7px;transform:scale(1.008)}
 .cell.c3.drag-over{outline-color:var(--blue)}
-li.task-card{cursor:grab;touch-action:pan-y}
-.cell li.task-card{touch-action:none}
+li.task-card{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+li.task-card *:not(input):not(select):not(textarea){-webkit-user-select:none;user-select:none}
 li.task-card:active{cursor:grabbing}
 li.task-card.dragging{opacity:.28}
 .drag-ghost{position:fixed!important;z-index:99999;pointer-events:none;opacity:.92;box-shadow:0 14px 36px rgba(0,0,0,.25);transform:rotate(1.5deg);width:min(420px,calc(100vw - 32px));list-style:none}
@@ -93,6 +96,8 @@ li.task-card.dragging{opacity:.28}
   .add{gap:10px;padding:12px;border-radius:20px;flex-wrap:nowrap;min-height:68px}
   .add input[type=text]{flex:1 1 auto;min-width:180px;font-size:1rem;padding:10px 12px}
   .add input[type=date]{font-size:.9rem;padding:9px 14px;min-height:42px}
+  .priority-select{font-size:.84rem;padding:9px 12px;min-height:42px}
+  .task-priority{font-size:.75rem;padding:4px 9px}
   .pill span{padding:9px 15px;font-size:.84rem;white-space:nowrap}
   .go{padding:12px 24px;white-space:nowrap}
   .bar{align-items:center;margin:22px 0 16px;gap:16px}
@@ -139,6 +144,7 @@ li.task-card.dragging{opacity:.28}
 <input type="text" id="txt" placeholder="Новая задача" maxlength="200" aria-label="Текст задачи">
 <label class="pill"><input type="checkbox" id="imp"><span>★ Важно</span></label>
 <label class="pill"><input type="checkbox" id="urg"><span>⚡ Срочно</span></label>
+<label class="pill" for="newPriority"><span>Приоритет</span></label><select class="priority-select" id="newPriority" aria-label="Приоритет задачи"><option value="1">1 · Максимальный</option><option value="2">2 · Высокий</option><option value="3" selected>3 · Средний</option><option value="4">4 · Низкий</option><option value="5">5 · Минимальный</option></select>
 <input type="date" id="due" aria-label="Срок">
 <button class="go" id="add">Добавить</button>
 </div>
@@ -173,8 +179,11 @@ function clearDragVisuals(){
 function beginTaskDrag(e,li,t){
  if(view!=="matrix")return;
  if(e.button!==undefined&&e.button!==0)return;
- if(e.target.closest("button,input"))return;
+ if(e.target.closest("button,input,select,textarea"))return;
  if(taskDrag)return;
+ // Prevent the browser from selecting card text while the pointer is used for dragging.
+ if(e.cancelable)e.preventDefault();
+ try{li.setPointerCapture(e.pointerId)}catch(err){}
  var state={li:li,task:t,pointerId:e.pointerId,pointerType:e.pointerType,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false,timer:null,ghost:null,target:null};
  taskDrag=state;
  function activate(){
@@ -225,6 +234,15 @@ function editTask(t,el){
  input.addEventListener("blur",commit);
  el.replaceWith(input);input.focus();input.select();
 }
+function taskPriority(t){
+ var n=Number(t.priority);
+ return Number.isInteger(n)&&n>=1&&n<=5?n:3;
+}
+function priorityControl(t){
+ var select=document.createElement("select");select.className="task-priority";select.setAttribute("aria-label","Приоритет задачи");select.title="Приоритет: 1 — максимальный, 5 — минимальный";
+ [1,2,3,4,5].forEach(function(n){var option=document.createElement("option");option.value=String(n);option.textContent="P"+n;select.appendChild(option)});
+ select.value=String(taskPriority(t));select.onchange=function(){t.priority=Number(select.value);save();render()};return select;
+}
 function item(t){
  var li=document.createElement("li");li.className="q task-card"+(t.done?" done":"");li.dataset.taskDraggable="true";li.style.setProperty("--c",Q[quad(t)].c);
  li.setAttribute("aria-label","Задача. Перетащите карточку в другой квадрант матрицы");
@@ -237,12 +255,12 @@ function item(t){
  if(t.due){var d=document.createElement("span");var late=!t.done&&t.due<today();d.className="d"+(late?" late":"");d.textContent=(late?"Просрочено: ":"До ")+fmt(t.due);w.appendChild(d)}
  var x=document.createElement("button");x.className="x";x.textContent="×";x.setAttribute("aria-label","Удалить");
  x.onclick=function(){tasks=tasks.filter(function(k){return k!==t});save();render()};
- li.append(c,w,chip(t,"imp","★","Важно"),chip(t,"urg","⚡","Срочно"),x);return li}
+ li.append(c,w,chip(t,"imp","★","Важно"),chip(t,"urg","⚡","Срочно"),priorityControl(t),x);return li}
 function render(){
  var o=$("out");o.innerHTML="";
  var vis=tasks.filter(function(t){return filter==="all"||(filter==="done")===t.done});
  if(view==="list"){
-  vis.sort(function(a,b){return a.done-b.done||quad(a)-quad(b)||(a.due||"9").localeCompare(b.due||"9")});
+  vis.sort(function(a,b){return a.done-b.done||quad(a)-quad(b)||taskPriority(a)-taskPriority(b)||(a.due||"9").localeCompare(b.due||"9")});
   var l=document.createElement("ul");
   if(!vis.length){var e=document.createElement("li");e.className="empty";e.textContent=tasks.length?"Здесь пока ничего нет":"Задач нет. Напишите первую выше.";l.appendChild(e)}
   vis.forEach(function(t){l.appendChild(item(t))});o.appendChild(l);
@@ -252,7 +270,7 @@ function render(){
   [1,2,3,4].forEach(function(n){
    var cell=document.createElement("section");cell.className="cell c"+n;cell.dataset.quadrant=String(n);cell.style.setProperty("--c",Q[n].c);
    var h=document.createElement("h2");h.textContent=Q[n].n;var p=document.createElement("p");p.textContent=Q[n].s;cell.append(h,p);
-   var items=vis.filter(function(t){return quad(t)===n}).sort(function(a,b){return a.done-b.done||(a.due||"9").localeCompare(b.due||"9")});
+   var items=vis.filter(function(t){return quad(t)===n}).sort(function(a,b){return a.done-b.done||taskPriority(a)-taskPriority(b)||(a.due||"9").localeCompare(b.due||"9")});
    var ul=document.createElement("ul");
    if(!items.length){var m=document.createElement("div");m.className="none";m.textContent="Пусто";cell.appendChild(m)}
    items.forEach(function(t){ul.appendChild(item(t))});cell.appendChild(ul);g.appendChild(cell)});
@@ -264,7 +282,7 @@ function render(){
  document.querySelectorAll("#views button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===view)});
  document.querySelectorAll("#filters button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.f===filter)});
 }
-function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;save();render();$("txt").focus()}
+function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").value)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;$("newPriority").value="3";save();render();$("txt").focus()}
 $("add").onclick=add;
 $("txt").onkeydown=function(e){if(e.key==="Enter")add()};
 $("clr").onclick=function(){tasks=tasks.filter(function(t){return!t.done});save();render()};
