@@ -33,16 +33,19 @@ h1 span:nth-child(3){opacity:.25}
 .add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:2px solid var(--blue);border-radius:18px;padding:10px}
 .add input[type=text]{flex:1 1 100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;font-weight:600;padding:8px;outline:0;min-width:0}
 .add input[type=date]{border:1.5px solid var(--blue);background:transparent;color:var(--ink);font:inherit;font-size:.9rem;border-radius:999px;padding:5px 12px}
-.priority-select{border:0;background:#64748b;color:#fff;font:inherit;font-size:.78rem;font-weight:800;border-radius:999px;padding:7px 12px;cursor:pointer;min-width:52px;text-align:center}
+.priority-select{border:0;color:#fff;font:inherit;font-size:.78rem;font-weight:800;border-radius:999px;padding:7px 12px;cursor:pointer;min-width:52px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:filter .12s,transform .12s}
 .task-priority{border:0;color:#fff;font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.02em;border-radius:999px;padding:5px 9px;cursor:pointer;flex:none;min-width:42px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:filter .12s,transform .12s}
 .task-priority:hover,.priority-select:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .task-priority:active,.priority-select:active{transform:scale(.96)}
 .task-priority:focus-visible,.priority-select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.priority-1{background:#d62828!important;color:#fff!important}
-.priority-2{background:#e76f00!important;color:#fff!important}
-.priority-3{background:#b88600!important;color:#fff!important}
-.priority-4{background:#1769aa!important;color:#fff!important}
-.priority-5{background:#475569!important;color:#fff!important}
+
+/* Цвета приоритетов (как на скриншоте) */
+.priority-1{background:#d62828!important;color:#fff!important} /* P1 - Максимальный */
+.priority-2{background:#e76f00!important;color:#fff!important} /* P2 - Высокий */
+.priority-3{background:#b88600!important;color:#fff!important} /* P3 - Средний */
+.priority-4{background:#1769aa!important;color:#fff!important} /* P4 - Низкий */
+.priority-5{background:#475569!important;color:#fff!important} /* P5 - Минимальный */
+
 .pill input{position:absolute;opacity:0;pointer-events:none}
 .pill span{display:inline-block;border:1.5px solid var(--blue);border-radius:999px;padding:6px 14px;color:var(--blue);font-weight:600;font-size:.9rem;cursor:pointer;user-select:none}
 .pill input:checked+span{background:var(--blue);color:#fff}
@@ -74,7 +77,6 @@ li.done .t{text-decoration:line-through;color:var(--mute);font-weight:400}
 .cell p{margin:3px 0 10px;font-size:.74rem;opacity:.85;font-weight:600}
 .cell li{padding:8px;flex-wrap:wrap}
 .cell .none{opacity:.7;font-size:.85rem}
-/* Drag & drop between Eisenhower matrix quadrants */
 .cell{transition:outline-color .15s,transform .15s}
 .cell.drag-over{outline:3px dashed rgba(255,255,255,.9);outline-offset:-7px;transform:scale(1.008)}
 .cell.c3.drag-over{outline-color:var(--blue)}
@@ -93,7 +95,6 @@ html.task-dragging,html.task-dragging *{cursor:grabbing!important;-webkit-user-s
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:var(--mute);font-size:.9rem;font-weight:600}
 .foot button{background:transparent;border:0;color:var(--blue);font-weight:800}
 
-/* Desktop / laptop layout: preserve the original visual language, improve proportions. */
 @media (min-width: 900px){
   body{min-height:100vh}
   main{max-width:1280px;padding:28px 36px 56px}
@@ -179,8 +180,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 var Q={1:{n:"1 · Сделать сейчас",s:"важно и срочно",c:"var(--q1)"},2:{n:"2 · Запланировать",s:"важно, не срочно",c:"var(--q2)"},3:{n:"3 · Делегировать",s:"срочно, не важно",c:"var(--q3)"},4:{n:"4 · Отложить или убрать",s:"не важно, не срочно",c:"var(--q4)"}};
 function quad(t){return t.imp&&t.urg?1:t.imp?2:t.urg?3:4}
-// Нативное HTML5 Drag & Drop: браузер перетаскивает карточку как объект,
-// а не выделяет текст внутри неё.
+
 var suppressTaskClickUntil=0;
 function itemDragStart(e,li,t){
  if(view!=="matrix"){e.preventDefault();return}
@@ -238,43 +238,54 @@ function editTask(t,el){
  input.addEventListener("blur",commit);
  el.replaceWith(input);input.focus();input.select();
 }
+
+// Оптимизированные функции приоритета
 function taskPriority(t){
  var n=Number(t.priority);
  return Number.isInteger(n)&&n>=1&&n<=5?n:3;
 }
-function priorityClass(n){return "priority-"+n}
-function priorityName(n){return ({1:"Максимальный",2:"Высокий",3:"Средний",4:"Низкий",5:"Минимальный"})[n]||"Средний"}
-function priorityColor(n){return ({1:"#D62828",2:"#E76F00",3:"#B88600",4:"#1769AA",5:"#475569"})[n]||"#B88600"}
-function paintPriority(button,n){
- button.textContent="P"+n;
- button.style.setProperty("background-color",priorityColor(n),"important");
- button.style.setProperty("color","#FFFFFF","important");
- button.style.setProperty("border","0","important");
- button.style.setProperty("box-shadow","none","important");
- button.style.setProperty("transition","none","important");
- button.dataset.priority=String(n);
- button.title="P"+n+" · "+priorityName(n)+" — нажмите, чтобы изменить";
- button.setAttribute("aria-label","Приоритет P"+n+": "+priorityName(n));
+function getPriorityClass(n){return "priority-"+n}
+function getPriorityName(n){return ({1:"Максимальный",2:"Высокий",3:"Средний",4:"Низкий",5:"Минимальный"})[n]||"Средний"}
+
+function updatePriorityButton(btn, n){
+  // Сбрасываем старые классы приоритета
+  btn.className = btn.className.replace(/priority-\d/g, '').trim();
+  // Добавляем новый класс
+  btn.classList.add(getPriorityClass(n));
+  
+  btn.textContent = "P" + n;
+  btn.dataset.priority = String(n);
+  btn.title = "P" + n + " · " + getPriorityName(n) + " — нажмите, чтобы изменить";
+  btn.setAttribute("aria-label", "Приоритет P" + n + ": " + getPriorityName(n));
 }
-function cyclePriority(button,getValue,setValue){
- var current=Number(getValue());
- if(!Number.isInteger(current)||current<1||current>5)current=3;
- var next=current===5?1:current+1;
- setValue(next);
- paintPriority(button,next);
+
+function cyclePriority(btn, currentVal, onUpdate){
+  var current = Number(currentVal);
+  if(!Number.isInteger(current) || current < 1 || current > 5) current = 3;
+  var next = current === 5 ? 1 : current + 1;
+  
+  updatePriorityButton(btn, next);
+  if(onUpdate) onUpdate(next);
 }
+
 function priorityControl(t){
- var button=document.createElement("button");
- button.type="button";
- button.className="task-priority";
- button.style.cssText="display:inline-flex;align-items:center;justify-content:center;min-width:42px;padding:5px 9px;border-radius:999px;font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.02em;cursor:pointer;flex:none;user-select:none;-webkit-user-select:none;transition:none;box-shadow:none";
- paintPriority(button,taskPriority(t));
- button.addEventListener("click",function(e){
+ var btn=document.createElement("button");
+ btn.type="button";
+ btn.className="task-priority";
+ // Устанавливаем начальный класс
+ btn.classList.add(getPriorityClass(taskPriority(t)));
+ updatePriorityButton(btn, taskPriority(t));
+
+ btn.addEventListener("click",function(e){
   e.preventDefault();e.stopPropagation();
-  cyclePriority(button,function(){return taskPriority(t)},function(n){t.priority=n;save()});
+  cyclePriority(btn, taskPriority(t), function(n){
+    t.priority=n;
+    save();
+  });
  });
- return button;
+ return btn;
 }
+
 function item(t){
  var li=document.createElement("li");li.className="q task-card"+(t.done?" done":"");li.dataset.taskDraggable="true";li.draggable=(view==="matrix");li.style.setProperty("--c",Q[quad(t)].c);
  li.setAttribute("aria-label","Задача. Перетащите карточку в другой квадрант матрицы");
@@ -315,11 +326,12 @@ function render(){
  document.querySelectorAll("#views button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===view)});
  document.querySelectorAll("#filters button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.f===filter)});
 }
-function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").dataset.priority)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;paintPriority($("newPriority"),3);save();render();$("txt").focus()}
-paintPriority($("newPriority"),3);
+function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").dataset.priority)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;updatePriorityButton($("newPriority"), 3);save();render();$("txt").focus()}
+
+updatePriorityButton($("newPriority"), 3);
 $("newPriority").addEventListener("click",function(e){
  e.preventDefault();e.stopPropagation();
- cyclePriority(this,function(){return Number(this.dataset.priority)||3},function(n){});
+ cyclePriority(this, Number(this.dataset.priority)||3, function(n){});
 });
 $("add").onclick=add;
 $("txt").onkeydown=function(e){if(e.key==="Enter")add()};
