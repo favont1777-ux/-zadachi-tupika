@@ -245,10 +245,12 @@ function taskPriority(t){
 function priorityClass(n){return "priority-"+n}
 function priorityName(n){return ({1:"Максимальный",2:"Высокий",3:"Средний",4:"Низкий",5:"Минимальный"})[n]||"Средний"}
 function cyclePriority(button,getValue,setValue){
- var next=getValue()%5+1;
+ var current=Number(getValue())||3;
+ var next=current>=5?1:current+1;
  setValue(next);
  button.textContent="P"+next;
- button.className=button.className.replace(/\\bpriority-[1-5]\\b/g,"").trim()+" "+priorityClass(next);
+ button.classList.remove("priority-1","priority-2","priority-3","priority-4","priority-5");
+ button.classList.add(priorityClass(next));
  button.title="P"+next+" · "+priorityName(next)+" — нажмите, чтобы изменить";
  button.setAttribute("aria-label","Приоритет P"+next+": "+priorityName(next));
 }
@@ -258,10 +260,10 @@ function priorityControl(t){
  button.textContent="P"+taskPriority(t);
  button.title="P"+taskPriority(t)+" · "+priorityName(taskPriority(t))+" — нажмите, чтобы изменить";
  button.setAttribute("aria-label","Приоритет P"+taskPriority(t)+": "+priorityName(taskPriority(t)));
- button.onclick=function(e){
+ button.addEventListener("click",function(e){
   e.preventDefault();e.stopPropagation();
   cyclePriority(button,function(){return taskPriority(t)},function(n){t.priority=n;save()});
- };
+ });
  return button;
 }
 function item(t){
@@ -304,11 +306,11 @@ function render(){
  document.querySelectorAll("#views button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===view)});
  document.querySelectorAll("#filters button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.f===filter)});
 }
-function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").dataset.value)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;$("newPriority").dataset.value="3";$("newPriority").textContent="P3";$("newPriority").className="priority-select priority-3";save();render();$("txt").focus()}
-$("newPriority").onclick=function(e){
+function add(){var v=$("txt").value.trim();if(!v)return;tasks.push({text:v,due:$("due").value,done:false,imp:$("imp").checked,urg:$("urg").checked,priority:Number($("newPriority").dataset.value)||3});$("txt").value="";$("due").value="";$("imp").checked=false;$("urg").checked=false;$("newPriority").dataset.value="3";$("newPriority").textContent="P3";$("newPriority").classList.remove("priority-1","priority-2","priority-4","priority-5");$("newPriority").classList.add("priority-3");save();render();$("txt").focus()}
+$("newPriority").addEventListener("click",function(e){
  e.preventDefault();
- cyclePriority(this,function(){return Number(this.dataset.value)||3}.bind(this),function(n){this.dataset.value=String(n)}.bind(this));
-};
+ cyclePriority(this,function(){return Number(this.dataset.value)||3},function(n){this.dataset.value=String(n)}.bind(this));
+});
 $("add").onclick=add;
 $("txt").onkeydown=function(e){if(e.key==="Enter")add()};
 $("clr").onclick=function(){tasks=tasks.filter(function(t){return!t.done});save();render()};
